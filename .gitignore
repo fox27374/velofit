@@ -9,3 +9,6 @@ dist/
 
 # Throwaway spike, lives on branch spike-video-frames and is never merged.
 spike/
+
+# Copied and downloaded by scripts/pose-assets.mjs.
+public/mediapipe/

@@ -2,6 +2,35 @@
 
 Agreed in a grilling session on 2026-09-18. Replaces the Flutter app.
 
+## Revision, 2026-12-25
+
+Built in `src/fitting/`. Where this section and the rest disagree, this section
+wins; the rest is kept as the record of the first design.
+
+- **Angles only, no taps.** No wheel size, calibration, spindle tap, KOPS or
+  saddle height: they need a scale, and angles do not. Screens 2, 4 and 6 are
+  gone, and so is the empty-bike part of the recording.
+- **The real flow is the spike.** The gate's three criteria are checked with it
+  on the Redmi; until then the app says "experimental".
+- **Capture**: the phone's camera app or an existing video. An in-app camera may
+  come later. Either side may face the camera. The first 60 s are searched.
+- **Road and triathlon**, switchable on the result without a new analysis:
+
+  | Angle | Taken at | Road | Triathlon |
+  |---|---|---|---|
+  | Knee flexion | 6 o'clock | 30-40 | 30-42 |
+  | Torso from horizontal | all picked frames | 40-50 | 12-25 |
+  | Elbow | all picked frames | 150-170 | 90-110 |
+  | Smallest hip angle | 12 o'clock | 44-58 | shown, not scored |
+  | Hip angle | 6 o'clock | shown, not scored | shown, not scored |
+
+- **Verdict** on whole degrees: up to 5 outside is "slightly", more is "too".
+- **Direction, never millimetres**: a likely cause and which way to move, for
+  the first angle that is off, saddle before upper body. The rest is "check
+  again after that".
+- **No numbers from a bad video**: the app says what to fix instead.
+- Deployed at https://velofit.lnxnet.org, not GitHub Pages.
+
 ## Why
 
 - No developer accounts ($99/yr Apple, $25 Google), no store review, no Xcode

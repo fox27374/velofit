@@ -3,58 +3,49 @@
 Bike fitting from your phone, in the browser. Two features:
 
 - **Bike Fitting** — film yourself pedaling on a stationary trainer, and the
-  app measures your joint angles, knee-over-pedal-spindle offset and saddle
-  height, then compares them against target ranges.
+  app measures your joint angles, compares them against road or triathlon
+  target ranges and says what to change first. Experimental.
 - **BuyFit** — enter three body measurements and narrow down which frame to
   buy, before you own a bike to film.
 
-Measurements stay in the browser and are never sent anywhere. The app fetches geometry data from the bikedb REST API at runtime, so changes to the bike database are live without rebuilds.
+Measurements and videos stay in the browser and are never sent anywhere. The app fetches geometry data from the bikedb REST API at runtime, so changes to the bike database are live without rebuilds.
 
-> **Status: BuyFit works, Bike Fitting does not yet.** `main` holds the web
-> rewrite. BuyFit is live at
-> [ataltpr06.lnxnet.org:8081](http://ataltpr06.lnxnet.org:8081/) (internal network only) with geometry data from the
-> bikedb API. The fitting flow is still a menu entry:
-> the Flutter app that did complete the capture flow on an Android device is at
-> the tag `flutter-final` (`git checkout flutter-final`).
+> **Status: BuyFit works, Bike Fitting is experimental.** Both are live at
+> [velofit.lnxnet.org](https://velofit.lnxnet.org/) (internal network only).
+> The fitting flow has been run on sample clips in a desktop browser, not yet
+> on a phone with a real ride. The earlier Flutter app is at the tag
+> `flutter-final` (`git checkout flutter-final`).
 >
-> No measurement this project produces has ever been checked against a tape
-> measure. Do not make changes to your bike based on its numbers yet.
+> No measurement this project produces has ever been checked against a
+> fitter's tools. Do not make changes to your bike based on its numbers alone.
 
 ## How the fitting flow works
 
-Described as designed; see `doc/web-redesign.md` for the web version of it.
+There is nothing to calibrate and nothing to tap: angles need no scale.
 
-1. **Setup** — enter your wheel + tyre outer diameter in mm.
-2. **Calibration** — take one still photo of the bike and tap four points: top
-   and bottom of the front wheel, the bottom bracket, the saddle top. The wheel
-   taps give a millimetre-per-pixel scale for everything that follows.
-3. **Pedaling** — the live camera stream runs pose detection at full frame
-   rate, tracking the ankle's motion. A cadence validity gate arms once
-   pedaling is detected as steady (40–110 rpm cadence, ±20% consistent
-   intervals, ≥150 mm ankle vertical travel). Once armed, each bottom-of-stroke
-   cycle is confirmed by ankle-X extremum, and that frame is captured and
-   encoded to JPEG on a background isolate. Five valid cycles are kept.
-4. **Bike point** — tap the pedal spindle on that still, for the KOPS offset.
-5. **Results** — four joint angles averaged across cycles, versus target ranges,
-   plus KOPS and saddle height in mm.
+1. **Video** — record one with the phone's camera app, or choose one.
+2. **Search** — the browser steps through the first minute at ten frames a
+   second and finds the body in each (MediaPipe pose, self-hosted). The ankle's
+   loop gives the crank position; the longest stretch at 40-110 rpm in which
+   every stroke is within ±20% of the median is used, at least five strokes.
+3. **Measure** — for each stroke, the frames closest to 6, 12 and 3 o'clock are
+   read. Every angle is the median across strokes.
+4. **Result** — three stills with the skeleton drawn on, the angles against the
+   road or triathlon ranges, and one thing to change first. Directions only,
+   never millimetres. If the video cannot be measured, the app says what to fix
+   and shows no numbers.
 
-Body landmarks come from ML Kit's on-device pose detector. Bike reference points
-are always manual taps — no bike-parts detection model, by design.
+"About this run" at the bottom of a result shows how long it took and how many
+seeks landed on the right frame.
 
-## Filming it
+## Filming
 
-The measurements are only as good as the camera setup. In-app guidance lives
-under **How to Measure**; in short:
+The in-app version is **How to Measure**; in short:
 
-- Phone on a tripod, 2.5–3 m to the side, lens at bottom-bracket height.
-- Square to the bike, phone level. No tilt, no zoom.
-- Film the **non-drive (left) side**. Framing the **front wheel to the right**
-  is the documented setup, but the app no longer depends on it: which
-  direction counts as pedal-forward is derived from your calibration taps, by
-  comparing the front wheel's x against the bottom bracket's.
-- **Do not move the phone between the calibration photo and the pedaling
-  capture.** The scale comes from that photo and is reused for every millimetre
-  figure afterwards.
+- Phone on a tripod, 3-4 m straight to the side, level with your hip.
+- Whole body and both wheels in the picture, light on the side the camera sees.
+- Either side may face the camera; the app works out which one it is.
+- Pedal evenly for 30 seconds. Getting on and off does not matter.
 
 ## Building
 
@@ -64,6 +55,14 @@ Needs Node. Vite + TypeScript + Preact.
 npm install
 npm run dev                 # or: npm run build && npm run preview
 ```
+
+`dev` and `build` first run `npm run assets`, which puts the MediaPipe WASM and
+the pose model (9 MB, downloaded once, checksum verified) into
+`public/mediapipe/`. That folder is not in git.
+
+`@mediapipe/tasks-vision` is pinned to 0.10.35 on purpose: from 1.0 on it sends
+usage metrics to Google. The Content-Security-Policy in `deploy/Caddyfile` blocks
+every request to another origin as a second line of defence.
 
 Testing locally: `npm run dev` (Vite dev server with `/api` proxy to bikedb). Testing on a phone over
 USB: `adb reverse tcp:5173 tcp:5173` and open `http://localhost:5173`.
@@ -75,7 +74,7 @@ Five containers run rootless as the user `claude` on `ataltpr06.lnxnet.org`
 
 | Container | Image | Port | |
 |---|---|---|---|
-| velofit | `velofit` (Caddy) | 8081 | The app; proxies `/api/*` to `bikedb:8080` |
+| velofit | `velofit` (Caddy) | 8081 | The app, also at https://velofit.lnxnet.org; proxies `/api/*` to `bikedb:8080` |
 | bikedb | `bikedb-api` | 8080 | Read-only geometry API. Only service with `DATABASE_URL`. Its write listener `:8090` is never published |
 | bikedb-scraper | `bikedb-scraper` | — | Scrape worker; health on `:8091`, unpublished |
 | bikedb-web | `bikedb-web` | 8082 | bikedb admin GUI, basic auth |
@@ -122,17 +121,16 @@ took the stack down twice on 2026-09-29; it is gone.
 
 ## Accuracy, honestly
 
-- Nothing has been validated on real hardware or against known bike geometry.
-- Target ranges for knee flexion, torso and elbow angle are still unvalidated
-  placeholders. Only the hip angle range is currently sourced. See
-  [`doc/fit-targets-research.md`](doc/fit-targets-research.md) for what the
-  literature actually supports and where it has nothing to say.
-- KOPS uses the pose knee-joint centre, while published KOPS figures are
-  measured to the tibial tuberosity — expect a systematic 20–40 mm offset
-  against a professional fitter's plumb line. Plenty of respected fitters
-  consider KOPS a poor metric in the first place.
-- Saddle height is reported, not scored: it depends mostly on your inseam, which
-  this app does not measure.
+- Nothing has been validated against a fitter's measurements or a known bike
+  geometry, and the fitting flow has not run on a phone with a real ride yet.
+- The angles come from a pose model that estimates joint centres from a
+  picture. Expect a few degrees of error, more with loose clothes, bad light or
+  a camera that is not square to the bike.
+- The target ranges are sourced, some of them thinly: the triathlon elbow range
+  rests on one source, and no range exists for the triathlon hip angle, so it is
+  shown and not scored. **Fitting Tables** in the app names the source of each;
+  [`doc/fit-targets-research.md`](doc/fit-targets-research.md) has the details.
+- Saddle height and knee-over-pedal are not measured; both need a scale.
 
 **This is not medical advice and not a substitute for a professional bike fit.**
 Bike fit interacts with injury; if something hurts, see a physio or a fitter.
@@ -161,5 +159,5 @@ Dependencies are separately licensed and permissive: Preact, Vite and Vitest
 under MIT. The bundled typeface is Archivo (Omnibus-Type), under the SIL Open
 Font License 1.1 — self-hosted in `public/fonts/` rather than linked from
 Google Fonts, so that loading the app really does send nothing anywhere.
-MediaPipe, once the pose detection lands, ships under Apache-2.0 with Google's
-own model terms, independent of this project's license.
+MediaPipe (`@mediapipe/tasks-vision` and the pose model) is Apache-2.0,
+independent of this project's license, and served from this app as well.

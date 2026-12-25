@@ -1,8 +1,35 @@
 # velofit — progress
 
 Bike-fitting MVP. Analyzes video of a rider on a stationary trainer, computes
-joint angles + KOPS/saddle-height, compares against target ranges. No
-adjustment recommendations, no accounts/history/cloud — see non-goals below.
+joint angles, compares against target ranges and names what to change first.
+Direction yes, millimetres no. No accounts/history/cloud — see non-goals below.
+
+## Video fitting flow, 2026-12-26
+
+Bike Fitting, How to Measure and Fitting Tables are built (`src/fitting/`).
+Agreed on 2026-12-25: angles only, no taps; design in `doc/web-redesign.md`.
+Marked "experimental" in the app until it passes on the Redmi.
+
+**Next step: film a real ride with the Redmi.** Open "About this run" under the
+result. It passes with at least 99 % of seeks exact, at most 120 s, and stills
+whose skeleton sits on the joints. This replaces the separate spike.
+
+Learned while building:
+
+- Tested on sample clips in headless Chromium. A side view on rollers gives
+  stable angles; a clip filmed at an angle is refused.
+- MediaPipe's GPU backend can fail without an error and find nobody.
+  `video.ts` asks the CPU as well until the GPU has found somebody once.
+- The detector is kept while the page is open. One per video ran out of WebGL
+  contexts at the third video.
+- Chromium opened one WebM sample so that every seek landed on the next key
+  frame; loading it again cured it only sometimes. `loadVideo` checks one seek,
+  retries, and then refuses the file. Not seen with other files; phone MP4s are
+  untested, because headless Chromium has no H.264.
+- `@mediapipe/tasks-vision` 1.0 and later report usage to Google; pinned to
+  0.10.35, and the CSP blocks other origins.
+- The headline font never loaded in production (relative URL) and the file held
+  one weight only. Both fixed.
 
 ## bikedb split, BuyFit one-page redesign, data cleanup, 2026-09-25/26
 
@@ -434,8 +461,8 @@ saved-video-file/scrubbing UI.
 **The riding-discipline profile switcher is no longer a non-goal.** Road /
 mountain / triathlon profiles are designed and confirmed in
 `doc/bike-type-profiles.md`, with sourced ranges in
-`doc/fit-targets-research.md`. Not implemented, and gated on signing off those
-numbers. Bike type is *selected by the user*, never detected from the image.
+`doc/fit-targets-research.md`. Road and triathlon were signed off and
+built on 2026-12-26; mountain is not. Bike type is *selected by the user*, never detected from the image.
 
 ## Next steps
 

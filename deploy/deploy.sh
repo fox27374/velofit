@@ -61,6 +61,8 @@ if [ $ROLLBACK -eq 0 ]; then
 
   # compose.yaml and the unit are copied too, so the host never runs a stale one.
   scp -q "$VELOFIT_REPO/deploy/compose.yaml" "$VELOFIT_REPO/deploy/velofit.service" "$HOST:velofit/"
+  # https://velofit.lnxnet.org: gateway route and DNS record.
+  ssh "$HOST" kubectl apply -f - < "$VELOFIT_REPO/deploy/route.yaml" >/dev/null
 fi
 
 ssh "$HOST" "set -euo pipefail

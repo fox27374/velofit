@@ -1,5 +1,13 @@
 :80 {
 	root * /usr/share/caddy
+	encode
+
+	# A ride video never leaves the phone. This makes the browser enforce it,
+	# whatever a dependency tries: no request goes to another origin.
+	header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data:; media-src blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+
+	# Their names carry no hash, so the browser has to ask before reusing them.
+	header /mediapipe/* Cache-Control no-cache
 
 	# Same-origin API: the browser never learns bikedb's address, so no CORS.
 	handle /api/* {

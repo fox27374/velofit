@@ -1,5 +1,7 @@
 import { useState } from 'preact/hooks'
 import { BuyFit } from './buyfit/BuyFit'
+import { Fit } from './fitting/Fit'
+import { HowTo, Tables } from './fitting/Guides'
 
 type Screen = 'home' | 'fit' | 'howto' | 'tables' | 'buyfit'
 
@@ -15,19 +17,17 @@ const entries: { screen: Screen; title: string; blurb: string; state?: string }[
     title: 'Bike Fitting',
     blurb:
       'Film yourself pedaling on a trainer and measure your joint angles against target ranges.',
-    state: 'not built yet',
+    state: 'experimental',
   },
   {
     screen: 'howto',
     title: 'How to Measure',
-    blurb: 'Camera setup, lighting and the recording sequence that make the numbers worth having.',
-    state: 'not built yet',
+    blurb: 'Camera position, light and what to do on the bike to get numbers worth having.',
   },
   {
     screen: 'tables',
     title: 'Fitting Tables',
     blurb: 'Every target range in the app, with the study or the fitter it came from.',
-    state: 'not built yet',
   },
 ]
 
@@ -39,7 +39,7 @@ function Home({ go }: { go: (s: Screen) => void }) {
         <span>bike fitting, measured</span>
       </div>
       <p class="home-lede">
-        Measurements stay in the browser and are never sent anywhere. The app fetches a public geometry table from an API. Every number says how well it is sourced — including
+        Measurements and videos stay in the browser and are never sent anywhere. The app fetches a public geometry table from an API. Every number says how well it is sourced — including
         the ones the evidence does not support.
       </p>
       <nav class="home-nav">
@@ -60,15 +60,7 @@ export function App() {
 
   if (screen === 'home') return <Home go={setScreen} />
   if (screen === 'buyfit') return <BuyFit onHome={() => setScreen('home')} />
-
-  const title = entries.find((e) => e.screen === screen)!.title
-  return (
-    <>
-      <button class="buyfit-back" onClick={() => setScreen('home')}>
-        &larr; Home
-      </button>
-      <h1>{title}</h1>
-      <p class="buyfit-help">Not built yet.</p>
-    </>
-  )
+  if (screen === 'fit') return <Fit onHome={() => setScreen('home')} onGuide={() => setScreen('howto')} />
+  if (screen === 'howto') return <HowTo onHome={() => setScreen('home')} onFit={() => setScreen('fit')} />
+  return <Tables onHome={() => setScreen('home')} />
 }
