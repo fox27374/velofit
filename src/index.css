@@ -117,55 +117,144 @@ a {
   font-size: 0.95rem;
 }
 
-.home-lede {
-  margin: 1.5rem 0 2.5rem;
-  color: var(--ink-muted);
-}
-
-.home-nav {
+.home-tools {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
 }
 
+.home-tool,
 .home-entry {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  gap: 0.25rem 1rem;
-  width: 100%;
-  padding: 1.1rem 0;
-  border: 0;
-  border-bottom: 1px solid var(--rule);
-  background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
-.home-entry:first-child {
-  border-top: 1px solid var(--rule);
+.home-tool {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--rule-strong);
+  border-radius: 8px;
+  background: var(--paper);
+  transition: box-shadow 0.15s;
 }
 
-.home-entry:hover strong,
-.home-entry:focus-visible strong {
+.home-tool:hover {
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+}
+
+.home-tool-text,
+.home-entry {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  align-content: start;
+  gap: 0.25rem 0.6rem;
+}
+
+.home-tool-text {
+  padding: 0.9rem 1rem 1rem;
+}
+
+.home-tool strong {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.home-tool em {
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  font-style: normal;
+}
+
+.home-arrow {
+  grid-column: 3;
   color: var(--dim);
+  font-size: 1.25rem;
+  line-height: 1;
+  transition: transform 0.15s;
 }
 
-.home-entry strong {
-  font-size: 1.05rem;
-  font-weight: 600;
+button:hover > .home-arrow,
+.home-tool:hover .home-arrow {
+  transform: translateX(3px);
 }
 
-.home-entry p {
+.home-blurb {
   grid-column: 1 / -1;
   color: var(--ink-muted);
   font-size: 0.9rem;
 }
 
-.home-entry em {
+.home-entry {
+  width: 100%;
+  padding: 0.9rem 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: none;
+}
+
+.home-entry:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.home-entry strong {
+  font-weight: 600;
+}
+
+.home-privacy {
+  margin-top: 1.5rem;
   color: var(--ink-muted);
-  font-size: 0.75rem;
-  font-style: normal;
+  font-size: 0.875rem;
+}
+
+/* White drawings on a solid colour, the same in light and dark. */
+.home-icon {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 10rem;
+  padding: 0.75rem;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.is-buyfit .home-icon {
+  background: #1a4fa0;
+}
+
+.is-fit .home-icon {
+  background: #b21e33;
+}
+
+.home-icon-mark {
+  stroke: #ffd166;
+}
+
+.is-fit .home-icon-mark {
+  stroke-width: 4;
+}
+
+.home-icon-guide {
+  stroke: #ffd166;
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.home-icon-back {
+  opacity: 0.55;
+}
+
+.home-icon-joint {
+  fill: #b21e33;
+  stroke: #ffd166;
 }
 
 /* ---- shared -------------------------------------------------------- */
