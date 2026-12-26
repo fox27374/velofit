@@ -31,8 +31,10 @@ function Home({ go }: { go: (s: Screen) => void }) {
   return (
     <>
       <div class="home-mark">
-        <h1>velofit</h1>
-        <span>bike fitting, measured</span>
+        <h1>
+          velo<span>fit</span>
+        </h1>
+        <p>bike fitting, measured</p>
       </div>
       <nav>
         <div class="home-tools">

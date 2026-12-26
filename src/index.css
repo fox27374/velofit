@@ -1,47 +1,50 @@
 /*
- * velofit — the visual language of a manufacturer's geometry chart: pale
- * paper, hairline rules, red dimension lines, numbers that line up in columns.
+ * velofit — the look of dot11.org: white or near-black ground, one teal to
+ * blue gradient, soft rounded cards, small monospace labels.
  *
- * The font is self-hosted on purpose. The app promises that nothing leaves the
- * device, and a Google Fonts link would hand every visitor's IP to Google.
+ * System fonts only. The app promises that nothing leaves the device, and a
+ * font CDN would hand every visitor's IP to a third party.
  */
-@font-face {
-  font-family: 'Archivo';
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url('/fonts/archivo-latin.woff2') format('woff2');
-}
-
 :root {
-  --paper: #fcfcfb;
-  --ink: #23282f;
-  --ink-muted: #5e6670;
-  --rule: #d9d6d0;
-  --rule-strong: #b6b2aa;
-  /* Dimension red: the colour makers draw their measurement lines in. */
-  --dim: #b21e33;
-  --series-racy: #1a4fa0;
-  --series-upright: #b5780f;
-  --ok: #2f6b45;
+  --paper: #ffffff;
+  --surface: #f3f7fb;
+  --ink: #242a35;
+  --ink-muted: #616c7d;
+  --rule: #e1e8f0;
+  --rule-strong: #b7c4d3;
+  /* Measurement lines, links and focus. */
+  --dim: #1b45cc;
+  /* Errors and values out of range. */
+  --off: #b21e33;
+  --series-racy: #08805f;
+  --series-upright: #96620a;
+  --ok: #08805f;
+  --grad: linear-gradient(135deg, #10d3a0 0%, #1e8bf0 52%, #1b45cc 100%);
+  /* The same gradient, dark enough for white text and drawings on it. */
+  --grad-deep: linear-gradient(135deg, #0a7d72 0%, #1670d0 52%, #1b45cc 100%);
+  --shadow: 0 1px 2px rgb(20 40 80 / 0.04), 0 12px 32px -12px rgb(20 40 80 / 0.25);
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
   color-scheme: light dark;
-  font-family: 'Archivo', system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   font-variant-numeric: tabular-nums;
   line-height: 1.55;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #1c1f24;
-    --ink: #e6e4e0;
-    --ink-muted: #9aa1ab;
-    --rule: #333840;
-    --rule-strong: #4c525c;
-    --dim: #e2566b;
-    --series-racy: #5580cc;
-    --series-upright: #b8862a;
-    --ok: #63a97f;
+    --paper: #0b111a;
+    --surface: #111b27;
+    --ink: #eaf0f7;
+    --ink-muted: #93a1b3;
+    --rule: #243342;
+    --rule-strong: #3b4f63;
+    --dim: #4ba3f5;
+    --off: #f0697d;
+    --series-racy: #10d3a0;
+    --series-upright: #d09a3a;
+    --ok: #10d3a0;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 18px 40px -16px rgb(0 0 0 / 0.6);
   }
 }
 
@@ -61,8 +64,8 @@ h1,
 h2,
 h3,
 h4 {
-  font-weight: 650;
-  letter-spacing: -0.015em;
+  font-weight: 800;
+  letter-spacing: -0.025em;
   margin: 0;
 }
 
@@ -99,22 +102,49 @@ a {
 
 /* ---- home ---------------------------------------------------------- */
 
+body:has(.home-mark) {
+  background:
+    radial-gradient(22rem 18rem at 78% 2rem, rgb(16 211 160 / 0.28), transparent),
+    radial-gradient(26rem 20rem at 100% 5rem, rgb(30 139 240 / 0.3), transparent),
+    var(--paper);
+  background-repeat: no-repeat;
+}
+
 .home-mark {
   display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 2px solid var(--ink);
+  flex-direction: column-reverse;
+  gap: 0.5rem;
+  padding: 1.5rem 0 0.5rem;
 }
 
 .home-mark h1 {
-  font-size: 2.25rem;
-  font-weight: 700;
+  font-size: 3.25rem;
+  font-weight: 850;
+  line-height: 1.1;
 }
 
-.home-mark span {
+.home-mark h1 span {
+  background: var(--grad);
+  background-clip: text;
+  color: transparent;
+}
+
+.home-mark p {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   color: var(--ink-muted);
-  font-size: 0.95rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.home-mark p::before {
+  content: '';
+  width: 1.4rem;
+  height: 2px;
+  background: var(--grad);
 }
 
 .home-tools {
@@ -137,14 +167,15 @@ a {
   grid-template-rows: auto 1fr;
   overflow: hidden;
   padding: 0;
-  border: 1px solid var(--rule-strong);
-  border-radius: 8px;
-  background: var(--paper);
-  transition: box-shadow 0.15s;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--surface);
+  transition: box-shadow 0.15s, border-color 0.15s;
 }
 
 .home-tool:hover {
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  border-color: var(--dim);
+  box-shadow: var(--shadow);
 }
 
 .home-tool-text,
@@ -162,12 +193,13 @@ a {
 
 .home-tool strong {
   font-size: 1.25rem;
-  font-weight: 650;
+  font-weight: 750;
 }
 
 .home-tool em {
   color: var(--ink-muted);
-  font-size: 0.75rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
   font-style: normal;
 }
 
@@ -212,26 +244,19 @@ button:hover > .home-arrow,
   font-size: 0.875rem;
 }
 
-/* White drawings on a solid colour, the same in light and dark. */
+/* White drawings on the gradient, the same in light and dark. */
 .home-icon {
   display: block;
   box-sizing: border-box;
   width: 100%;
   height: 10rem;
   padding: 0.75rem;
+  background: var(--grad-deep);
   fill: none;
   stroke: #fff;
   stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.is-buyfit .home-icon {
-  background: #1a4fa0;
-}
-
-.is-fit .home-icon {
-  background: #b21e33;
 }
 
 .home-icon-mark {
@@ -253,7 +278,7 @@ button:hover > .home-arrow,
 }
 
 .home-icon-joint {
-  fill: #b21e33;
+  fill: #1b45cc;
   stroke: #ffd166;
 }
 
@@ -283,7 +308,7 @@ button:hover > .home-arrow,
 }
 
 .buyfit-error {
-  color: var(--dim);
+  color: var(--off);
   font-size: 0.875rem;
   margin: 0.25rem 0 0;
 }
@@ -314,7 +339,8 @@ button:hover > .home-arrow,
 
 .buyfit-page h1 {
   padding-bottom: 0.75rem;
-  border-bottom: 2px solid var(--ink);
+  border-bottom: 3px solid;
+  border-image: var(--grad) 1;
 }
 
 /* ---- inputs section -------------------------------------------------- */
@@ -383,7 +409,7 @@ button:hover > .home-arrow,
   width: 100%;
   padding: 0.6rem 0.7rem;
   border: 1px solid var(--rule-strong);
-  border-radius: 2px;
+  border-radius: 10px;
   background: var(--paper);
   color: inherit;
   font: inherit;
@@ -432,8 +458,8 @@ button:hover > .home-arrow,
 
 .buyfit-details {
   border: 1px solid var(--rule-strong);
-  border-radius: 2px;
-  padding: 0.75rem;
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
   grid-column: 1 / -1;
 }
 
@@ -484,7 +510,7 @@ button:hover > .home-arrow,
   min-width: 2.75rem;
   padding: 0 1rem;
   border: 1px solid var(--rule-strong);
-  border-radius: 3px;
+  border-radius: 12px;
   background: none;
   color: var(--ink);
   font: inherit;
@@ -539,11 +565,12 @@ button:hover > .home-arrow,
   min-height: 2.75rem;
   padding: 0.4rem 0.9rem;
   border: 1px solid var(--rule-strong);
-  border-radius: 3px;
-  background: var(--paper);
+  border-radius: 12px;
+  background: var(--surface);
   color: var(--ink-muted);
   font: inherit;
-  font-size: 0.9rem;
+  font-family: var(--mono);
+  font-size: 0.85rem;
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -554,9 +581,9 @@ button:hover > .home-arrow,
 }
 
 .buyfit-brand-chip[aria-pressed="true"] {
-  background: var(--ink);
+  background: var(--dim);
   color: var(--paper);
-  border-color: var(--ink);
+  border-color: var(--dim);
 }
 
 .buyfit-window-cards {
@@ -575,6 +602,10 @@ button:hover > .home-arrow,
    top instead of spread over the tallest card's height. */
 .buyfit-analysis .buyfit-output {
   align-content: start;
+  padding: 1.25rem;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--surface);
 }
 
 .buyfit-window-cards .buyfit-output {
@@ -663,8 +694,9 @@ button:hover > .home-arrow,
   width: min(20rem, calc(100vw - 2rem));
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--rule-strong);
+  border-radius: 12px;
   background: var(--paper);
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+  box-shadow: var(--shadow);
   color: var(--ink);
   font-size: 0.85rem;
   font-weight: 400;
@@ -902,7 +934,7 @@ button:hover > .home-arrow,
   stroke-linecap: round;
 }
 
-/* Measures in dimension red, as on the stack/reach window and a maker's chart.
+/* Measures in the dimension colour, as on the stack/reach window and a maker's chart.
    Each is a thin line with dots at its ends and a numbered badge on the line. */
 .body-sketch-measure {
   fill: none;
@@ -996,7 +1028,7 @@ button:hover > .home-arrow,
 .gauge-track {
   position: relative;
   height: 0.75rem;
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--rule);
 }
 
@@ -1100,16 +1132,18 @@ button:hover > .home-arrow,
   max-width: 20rem;
   box-sizing: border-box;
   padding: 0.9rem 1.25rem;
-  border: 1px solid var(--ink);
-  border-radius: 3px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
   font-weight: 600;
   text-align: center;
   cursor: pointer;
 }
 
 .fit-button.is-primary {
-  background: var(--ink);
-  color: var(--paper);
+  border: 0;
+  background: var(--grad-deep);
+  box-shadow: var(--shadow);
+  color: #fff;
 }
 
 .fit-button:hover {
@@ -1133,8 +1167,10 @@ button:hover > .home-arrow,
 .fit-callout {
   display: grid;
   gap: 0.5rem;
-  padding: 1rem 0 1rem 1rem;
-  border-left: 3px solid var(--dim);
+  padding: 1.25rem;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--surface);
 }
 
 .fit-callout h2:focus,
@@ -1170,6 +1206,7 @@ button:hover > .home-arrow,
 .fit-stills img {
   display: block;
   width: 100%;
+  border-radius: 12px;
 }
 
 .fit-stills figcaption {
@@ -1199,5 +1236,5 @@ button:hover > .home-arrow,
 }
 
 .fit-value .is-off {
-  color: var(--dim);
+  color: var(--off);
 }
