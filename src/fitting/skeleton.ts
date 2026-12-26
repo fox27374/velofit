@@ -8,10 +8,10 @@ export function drawSkeleton(context: CanvasRenderingContext2D, points: Point[],
     .filter((p) => p.visibility >= 0.5)
   const size = Math.max(context.canvas.width, context.canvas.height) / 250
   context.lineJoin = 'round'
-  // White below red, so the line shows on dark kit and on a bright wall.
+  // White below blue, so the line shows on dark kit and on a bright wall.
   for (const [colour, width] of [
     ['#fff', 2.2 * size],
-    ['#b21e33', size],
+    ['#1b45cc', size],
   ] as const) {
     context.strokeStyle = colour
     context.fillStyle = colour

@@ -156,8 +156,7 @@ Bike fit interacts with injury; if something hurts, see a physio or a fitter.
 [Apache License 2.0](LICENSE). Copyright 2026 Daniel Kofler.
 
 Dependencies are separately licensed and permissive: Preact, Vite and Vitest
-under MIT. The bundled typeface is Archivo (Omnibus-Type), under the SIL Open
-Font License 1.1 — self-hosted in `public/fonts/` rather than linked from
-Google Fonts, so that loading the app really does send nothing anywhere.
+under MIT. The app uses the device's own system fonts, so loading it asks no
+font service for anything.
 MediaPipe (`@mediapipe/tasks-vision` and the pose model) is Apache-2.0,
 independent of this project's license, and served from this app as well.
