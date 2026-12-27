@@ -33,8 +33,8 @@ export type Failure =
 
 export class FitError extends Error {
   readonly reason: Failure
-  constructor(reason: Failure) {
-    super(reason)
+  constructor(reason: Failure, options?: ErrorOptions) {
+    super(reason, options)
     this.reason = reason
   }
 }
@@ -219,12 +219,28 @@ function steadyStretch(runs: Stroke[][]): Stroke[] {
 function diagnose(frames: Frame[], track: Rider[], loops: Loop[]): Failure {
   if (frames.filter((f) => f.points).length < frames.length * 0.2) return 'nobody'
   if (track.length < frames.length * 0.3) return 'hidden'
-  if (loops.length && notSideOn(loops)) return 'not-side-on'
+  if (loops.length && notSideOn(loops, frames)) return 'not-side-on'
   return 'unsteady'
 }
 
-/** Seen from the side the ankle's loop is about as wide as it is high; from the front it is a line. */
-const notSideOn = (loops: Loop[]) => median(loops.map((l) => l.rx / l.ry)) < 0.6
+/** How far apart the shoulders are in the picture, in torso lengths. Seen from the side they line up. */
+function shoulderGap(frames: Frame[]): number {
+  return median(
+    frames.flatMap(({ points }) => {
+      if (!points || !seen(points[11], points[12], points[23], points[24])) return []
+      const [a, b, c, d] = [points[11], points[12], points[23], points[24]]
+      return [Math.abs(a.x - b.x) / Math.hypot((a.x + b.x - c.x - d.x) / 2, (a.y + b.y - c.y - d.y) / 2)]
+    }),
+  )
+}
+
+/**
+ * Seen from the front the ankle's loop is a line. Pedaling with the toes down
+ * narrows it as well (0.46 on a real side-on ride), so the shoulders must agree:
+ * they were 0.07 apart on that ride and 0.26 on a clip filmed at an angle.
+ */
+const notSideOn = (loops: Loop[], frames: Frame[]) =>
+  median(loops.map((l) => l.rx / l.ry)) < 0.6 && shoulderGap(frames) > 0.2
 
 export async function measure(
   sampleAt: (t: number) => Promise<Frame>,
@@ -254,7 +270,7 @@ export async function measure(
     if (strokes.length >= ENOUGH_STROKES) break
   }
   if (strokes.length < MIN_STROKES) throw new FitError(diagnose(frames, track, loops))
-  if (notSideOn(strokes.map((s) => loopAt(track, s.at.front)))) throw new FitError('not-side-on')
+  if (notSideOn(strokes.map((s) => loopAt(track, s.at.front)), frames)) throw new FitError('not-side-on')
   strokes = strokes.slice(0, ENOUGH_STROKES)
 
   // Fine: per stroke, the frame closest to each clock position.

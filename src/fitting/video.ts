@@ -92,17 +92,30 @@ async function loadVideo(video: HTMLVideoElement, url: string) {
 const landmarkers: Partial<Record<Backend, PoseLandmarker>> = {}
 let backend: Backend = 'GPU'
 let gpuTrusted = false
+/** Why the GPU was given up, to show if the CPU fails as well. */
+let gpuError: unknown
+
+const messageOf = (error: unknown) =>
+  // A script that does not load rejects with an Event, which has no message.
+  error instanceof Error ? error.message : error instanceof Event ? `${error.type} event` : String(error)
+
+/** The browser's own words for a failed detection, so that a phone without a console can report it. */
+export function failureDetail(error: unknown): string {
+  const cause = error instanceof FitError ? error.cause : error
+  return [`${backend}: ${messageOf(cause)}`, ...(gpuError ? [`GPU, before that: ${messageOf(gpuError)}`] : [])].join('\n')
+}
 
 async function landmarkerFor(delegate: Backend): Promise<PoseLandmarker> {
   try {
     return (landmarkers[delegate] ??= await createLandmarker(delegate))
   } catch (error) {
     if (delegate === 'GPU') {
+      gpuError = error
       backend = 'CPU'
       return landmarkerFor('CPU')
     }
     console.error(error)
-    throw new FitError('model')
+    throw new FitError('model', { cause: error })
   }
 }
 
@@ -158,6 +171,7 @@ export async function openVideo(video: HTMLVideoElement, url: string, signal: Ab
     } catch (error) {
       if (backend === 'CPU') throw error
       // Some GPU drivers only fail on the first real frame.
+      gpuError = error
       backend = 'CPU'
       landmarks = (await landmarkerFor('CPU')).detect(canvas).landmarks[0]
     }

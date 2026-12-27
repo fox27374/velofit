@@ -18,6 +18,12 @@ Learned while building:
 
 - Tested on sample clips in headless Chromium. A side view on rollers gives
   stable angles; a clip filmed at an angle is refused.
+- First real ride (Samsung phone, 2026-12-27) was refused as "not square to the
+  bike" although it was. Toes down at the back of the stroke and a few
+  centimetres of landmark error made the ankle's loop half as wide as high. The
+  shoulders now have to be apart as well before the camera is blamed.
+- With many tabs open the same phone failed in the body detection; closing tabs
+  cured it. The failure screen now shows the browser's own error.
 - MediaPipe's GPU backend can fail without an error and find nobody.
   `video.ts` asks the CPU as well until the GPU has found somebody once.
 - The detector is kept while the page is open. One per video ran out of WebGL
