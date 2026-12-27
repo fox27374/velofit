@@ -307,7 +307,7 @@ export function BuyFit({ onHome }: { onHome: () => void }) {
   // Saved measurements start folded into one line so a returning rider lands
   // on the results, not on two screens of inputs.
   const [editing, setEditing] = useState(true)
-  const [selectedBrands, setSelectedBrands] = useState<Set<string> | null>(null)
+  const [selectedBrand, setSelectedBrand] = useState<string | null>(null)
 
   // Fields the rider has left at least once; their messages show only then,
   // so typing "1" on the way to "180" does not flash an error.
@@ -454,27 +454,19 @@ export function BuyFit({ onHome }: { onHome: () => void }) {
   const legProportion = allValid ? inseamRatio(inseamMm, heightMm)?.proportion ?? null : null
   const headline = allValid && bikes ? headlineSizes(heightMm, bikes) : []
 
-  // Initialize brand filter when matches change
-  useEffect(() => {
-    if (selectedBrands === null && matches.length + armrestMatches.length > 0) {
-      const brands = new Set([...matches, ...armrestMatches].map((b) => b.brand))
-      setSelectedBrands(brands)
-    }
-  }, [matches, armrestMatches, selectedBrands])
-
-  // Filter matches by selected brands
-  const filteredMatches = selectedBrands
-    ? matches.filter((b) => selectedBrands.has(b.brand))
-    : matches
-  const filteredArmrest = selectedBrands
-    ? armrestMatches.filter((b) => selectedBrands.has(b.brand))
-    : armrestMatches
-  const names = displayLabels([...filteredMatches, ...filteredArmrest])
-  const filteredSplit = allValid ? splitByCharacter(filteredMatches) : { racy: [], relaxed: [], median: null }
+  const brands = [...new Set([...matches, ...armrestMatches].map((b) => b.brand))].sort()
+  // A brand that no longer matches (new height, other bike type) falls back to all.
+  const brand = selectedBrand !== null && brands.includes(selectedBrand) ? selectedBrand : null
+  const ofBrand = (b: { brand: string }) => brand === null || b.brand === brand
+  const filteredMatches = matches.filter(ofBrand)
+  const filteredArmrest = armrestMatches.filter(ofBrand)
+  // Names and the median come from every match, so neither changes with the filter.
+  const names = displayLabels([...matches, ...armrestMatches])
+  const split = splitByCharacter(matches)
 
   const groups: { key: Character; title: string; rows: typeof filteredMatches }[] = [
-    { key: 'racy', title: 'Racier half of your matches', rows: filteredSplit.racy },
-    { key: 'relaxed', title: 'More upright half', rows: filteredSplit.relaxed },
+    { key: 'racy', title: 'Racier half of your matches', rows: split.racy.filter(ofBrand) },
+    { key: 'relaxed', title: 'More upright half', rows: split.relaxed.filter(ofBrand) },
   ]
   if (preference === 'relaxed') groups.reverse()
 
@@ -914,41 +906,33 @@ export function BuyFit({ onHome }: { onHome: () => void }) {
           {/* Bikes section */}
           <div className="buyfit-bikes-section">
             {/* Brand filter */}
-            {selectedBrands && matches.length + armrestMatches.length > 0 && (
-              <div className="buyfit-brand-filter">
-                {Array.from(new Set([...matches, ...armrestMatches].map((b) => b.brand))).map((brand) => (
+            {brands.length > 0 && (
+              <div className="buyfit-brand-filter" role="group" aria-label="Brand">
+                {[null, ...brands].map((b) => (
                   <button
-                    key={brand}
+                    key={b ?? ''}
                     className="buyfit-brand-chip"
-                    aria-pressed={selectedBrands.has(brand)}
-                    onClick={() => {
-                      const newBrands = new Set(selectedBrands)
-                      if (newBrands.has(brand)) {
-                        newBrands.delete(brand)
-                      } else {
-                        newBrands.add(brand)
-                      }
-                      setSelectedBrands(newBrands)
-                    }}
+                    aria-pressed={brand === b}
+                    onClick={() => setSelectedBrand(b)}
                   >
-                    {brand}
+                    {b ?? 'All'}
                   </button>
                 ))}
               </div>
             )}
 
-            {/* Chart and window info */}
-            {fitWindow && matches.length > 0 && selectedBrands && selectedBrands.size > 0 && (
-              <>
-                <StackReachPlot bikes={filteredMatches} fitWindow={fitWindow} median={filteredSplit.median} names={names} legProportion={legProportion} />
-                <div className="plot-legend">
-                  <b className="is-racy">racier half</b>
-                  <b className="is-upright">more upright half</b>
-                  <span>window: stack {fitWindow.stackMin}–{fitWindow.stackMax},
-                    reach {fitWindow.reachMin}–{fitWindow.reachMax} mm</span>
-                </div>
+            {/* Chart */}
+            {fitWindow && matches.length > 0 && (
+              <div>
+                <StackReachPlot
+                  bikes={matches}
+                  brand={brand}
+                  fitWindow={fitWindow}
+                  median={split.median}
+                  names={names}
+                />
                 {legHint(legProportion) && <p className="plot-leg-hint">{legHint(legProportion)}</p>}
-              </>
+              </div>
             )}
 
             {/* Stack/reach and frame geometry cards */}
@@ -1001,7 +985,7 @@ export function BuyFit({ onHome }: { onHome: () => void }) {
             </div>
 
             {/* Armrest matches: tri with both pad fields set */}
-            {filteredArmrest.length > 0 && selectedBrands && selectedBrands.size > 0 && (
+            {filteredArmrest.length > 0 && (
               <div>
                 <h3 className="buyfit-group-title">Fit by armrest</h3>
                 <p className="buyfit-note">
@@ -1023,7 +1007,7 @@ export function BuyFit({ onHome }: { onHome: () => void }) {
             )}
 
             {/* Bike list */}
-            {filteredMatches.length > 0 && selectedBrands && selectedBrands.size > 0 && (
+            {filteredMatches.length > 0 && (
               <div>
                 <h3 className="buyfit-group-title">
                   {padSet ? 'Matched by frame (no armrest data published)' : 'Bikes that fit your window'}
@@ -1038,13 +1022,14 @@ export function BuyFit({ onHome }: { onHome: () => void }) {
                 )}
                 <p className="buyfit-note">
                   Every bike listed fits your window; the groups are about what you want, not what
-                  fits. They are split at the median stack-to-reach ratio of your own matches, so
+                  fits. They are split at the median stack-to-reach ratio of all your matches (the
+                  dashed line on the chart), so
                   "racier" means racier than half of what fits you — not a category the bike carries
                   around. A fixed threshold would call every small frame racy, because the ratio
                   rises with frame size.
                 </p>
 
-                {filteredSplit.median === null && (
+                {split.median === null && (
                   <div className="buyfit-results">
                     {filteredMatches.map((bike) => (
                       <BikeRow
@@ -1056,8 +1041,8 @@ export function BuyFit({ onHome }: { onHome: () => void }) {
                   </div>
                 )}
 
-                {filteredSplit.median !== null &&
-                  groups.map((group) => (
+                {split.median !== null &&
+                  groups.filter((group) => group.rows.length > 0).map((group) => (
                   <div key={group.key}>
                     <h4 className="buyfit-group-title">
                       {group.title}
@@ -1077,9 +1062,6 @@ export function BuyFit({ onHome }: { onHome: () => void }) {
               </div>
             )}
 
-            {selectedBrands && selectedBrands.size === 0 && (
-              <p className="buyfit-note">No brands selected</p>
-            )}
           </div>
         </>
       )}
