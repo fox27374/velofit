@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { LegProportion } from './sizing'
-import { ratioOf, type BikeSize, type StackReachWindow } from './matcher'
+import type { BikeSize, StackReachWindow } from './matcher'
 
 /**
- * Candidate bikes on the stack/reach plane, with the search window drawn as a
- * dimensioned rectangle the way a maker's geometry chart would draw it.
+ * Candidate bikes on the stack/reach plane. The plotted area is the search
+ * window itself, so nothing marks a "best" spot inside it.
  *
  * The plot earns its place by showing what the list cannot: which bikes are
  * effectively the same shape, and which one sits off on its own. It carries no
@@ -16,112 +16,81 @@ import { ratioOf, type BikeSize, type StackReachWindow } from './matcher'
 // can fill the section while text and points keep their size.
 const DEFAULT_W = 520
 const heightFor = (w: number) => Math.round(Math.min(Math.max(w * 0.6, 300), 520))
-const PAD = { top: 22, right: 28, bottom: 46, left: 58 }
+const PAD = { top: 26, right: 12, bottom: 42, left: 42 }
+// Keeps dots at the edge of the window off the frame.
+const INSET = 18
 
-// Labels sit beside their point, nudged up or down when two labels would
-// collide, and are placed loneliest point first: the bike off on its own is
-// what the plot is for, so it gets first pick of the space. A label that
-// would run past the right edge flips to the left of its point. A point with
-// no free slot, or whose name is already shown, goes unlabelled --
-// its name stays in the hover title and in the list below. Labels also keep
-// clear of other points, so no circle hides a name.
-const LABEL_OFFSETS = [3, -23, 29]
-const LABEL_GAP = 11
-// ponytail: width estimated from the 11px label font, not measured; measure
-// with getComputedTextLength if a font change makes labels collide.
-const CHAR_W = 6
-
-export const labelText = (text: string) =>
-  text.length > 24 ? text.substring(0, 23) + '…' : text
-
-// A bike shown in more than one size gets its size in every label, so each
-// point is named and the sizes can be told apart.
-export function pointLabels<B extends { bikeId: string; size: string }>(
-  bikes: B[],
-  nameOf: (b: B) => string
-): string[] {
-  const sizesShown = new Map<string, number>()
-  for (const b of bikes) sizesShown.set(b.bikeId, (sizesShown.get(b.bikeId) ?? 0) + 1)
-  return bikes.map(
-    (b) => labelText(nameOf(b)) + ((sizesShown.get(b.bikeId) ?? 0) > 1 ? ` ${b.size}` : '')
-  )
-}
-
-// Leg proportion only points the window's brightest spot at the corner that
-// may suit the rider; the step is fixed so it never implies an amount. Stack
-// grows upwards, so long legs (more stack, less reach) look to the upper left.
-const LEG_STEP = 0.2
-
-export function legFocus(p: LegProportion | null | undefined): { fx: number; fy: number } {
-  if (p === 'long') return { fx: 0.5 - LEG_STEP, fy: 0.5 - LEG_STEP }
-  if (p === 'short') return { fx: 0.5 + LEG_STEP, fy: 0.5 + LEG_STEP }
-  return { fx: 0.5, fy: 0.5 }
-}
+const DOT_R = 7
+const GROUP_R = 11
+const TAP_R = 18
 
 export function legHint(p: LegProportion | null | undefined): string | null {
   if (p === 'long')
-    return 'Long legs: the brighter upper-left of your window (more stack, less reach) may suit you better.'
+    return 'Long legs: bikes towards the upper left of the chart (more stack, less reach) may suit you better.'
   if (p === 'short')
-    return 'Short legs: the brighter lower-right of your window (less stack, more reach) may suit you better.'
+    return 'Short legs: bikes towards the lower right of the chart (less stack, more reach) may suit you better.'
   return null
 }
 
-export interface LabelPlacement {
-  dy: number
-  side: 'right' | 'left'
-}
-
-export function placeLabels(
-  points: { x: number; y: number; text: string }[],
-  rightEdge = Infinity
-): (LabelPlacement | null)[] {
-  const nearest = points.map((p, i) =>
-    Math.min(Infinity, ...points.filter((_, j) => j !== i).map((q) => Math.hypot(p.x - q.x, p.y - q.y)))
-  )
-  const order = points.map((_, i) => i).sort((i, j) => nearest[j] - nearest[i])
-  const boxes: { x0: number; x1: number; y: number; text: string }[] = []
-  const out: (LabelPlacement | null)[] = points.map(() => null)
-  for (const i of order) {
-    const { x, y, text } = points[i]
-    // Identical text would say the same thing twice; the plot adds the size
-    // to a bike shown in several sizes, so only true repeats are skipped.
-    if (boxes.some((b) => b.text === text)) continue
-    const w = text.length * CHAR_W
-    const side = x + LABEL_GAP + w > rightEdge ? 'left' : 'right'
-    const x0 = side === 'right' ? x + LABEL_GAP : x - LABEL_GAP - w
-    const x1 = x0 + w
-    // A label's text runs from about 9 px above its baseline to 2 below, and
-    // must clear every other label and every other point's 6 px circle.
-    const dy = LABEL_OFFSETS.find(
-      (dy) =>
-        !boxes.some((b) => b.x0 < x1 + 4 && x0 < b.x1 + 4 && Math.abs(b.y - (y + dy)) < 13) &&
-        !points.some(
-          (q, j) => j !== i && q.x + 6 > x0 && q.x - 6 < x1 && Math.abs(q.y - (y + dy - 4)) < 12
-        )
-    )
-    if (dy === undefined) continue
-    boxes.push({ x0, x1, y: y + dy, text })
-    out[i] = { dy, side }
-  }
+/** Round values inside [min, max], in the smallest step that gives at most `most` of them. */
+export function ticks(min: number, max: number, most: number): number[] {
+  const step = [5, 10, 20, 50, 100].find((s) => (max - min) / s <= most) ?? 200
+  const out: number[] = []
+  for (let v = Math.ceil(min / step) * step; v <= max; v += step) out.push(v)
   return out
 }
 
+export interface Dot<T> {
+  x: number
+  y: number
+  r: number
+  items: T[]
+}
+
+/** Merges dots that would overlap into one at their average position, closest pair first. */
+export function mergeDots<T>(points: { x: number; y: number; item: T }[]): Dot<T>[] {
+  const dots: Dot<T>[] = points.map(({ x, y, item }) => ({ x, y, r: DOT_R, items: [item] }))
+  for (;;) {
+    let closest: [number, number] | null = null
+    let gap = 0
+    for (let i = 0; i < dots.length; i++) {
+      for (let j = i + 1; j < dots.length; j++) {
+        const d = Math.hypot(dots[i].x - dots[j].x, dots[i].y - dots[j].y) - dots[i].r - dots[j].r
+        if (d < gap) {
+          gap = d
+          closest = [i, j]
+        }
+      }
+    }
+    if (!closest) return dots
+    const [a, b] = [dots[closest[0]], dots[closest[1]]]
+    const items = [...a.items, ...b.items]
+    const mean = (p: number, q: number) => (p * a.items.length + q * b.items.length) / items.length
+    dots.splice(closest[1], 1)
+    dots[closest[0]] = { x: mean(a.x, b.x), y: mean(a.y, b.y), r: GROUP_R, items }
+  }
+}
+
+const keyOf = (b: BikeSize) => `${b.bikeId}-${b.size}`
+
 export function StackReachPlot({
   bikes,
+  brand,
   fitWindow,
   median,
   names,
-  legProportion,
 }: {
   bikes: BikeSize[]
+  /** The brand to show; the others turn grey. Null shows every brand. */
+  brand: string | null
   fitWindow: StackReachWindow
   median: number | null
   names: Map<string, string>
-  legProportion?: LegProportion | null
 }) {
-  const focus = legFocus(legProportion)
   const box = useRef<HTMLDivElement>(null)
   const [W, setW] = useState(DEFAULT_W)
+  // One bike of the opened dot, so the choice survives dots merging differently on resize.
+  const [opened, setOpened] = useState<string | null>(null)
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
@@ -134,139 +103,160 @@ export function StackReachPlot({
 
   if (bikes.length === 0) return null
   const H = heightFor(W)
+  const right = W - PAD.right
+  const bottom = H - PAD.bottom
 
   const nameOf = (b: BikeSize) => names.get(b.bikeId) ?? `${b.brand} ${b.family}`
 
-  // Pad the extents so points never sit on the frame.
-  const reaches = bikes.map((b) => b.reach).concat(fitWindow.reachMin, fitWindow.reachMax)
-  const stacks = bikes.map((b) => b.stack).concat(fitWindow.stackMin, fitWindow.stackMax)
-  const x0 = Math.min(...reaches) - 8
-  const x1 = Math.max(...reaches) + 8
-  const y0 = Math.min(...stacks) - 10
-  const y1 = Math.max(...stacks) + 10
-
-  const px = (reach: number) =>
-    PAD.left + ((reach - x0) / (x1 - x0)) * (W - PAD.left - PAD.right)
+  // A window of one bike has no width or height; the 1 keeps the scale finite.
+  const reachSpan = Math.max(fitWindow.reachMax - fitWindow.reachMin, 1)
+  const stackSpan = Math.max(fitWindow.stackMax - fitWindow.stackMin, 1)
+  const pxPerReach = (right - PAD.left - 2 * INSET) / reachSpan
+  const pxPerStack = (bottom - PAD.top - 2 * INSET) / stackSpan
+  const px = (reach: number) => PAD.left + INSET + (reach - fitWindow.reachMin) * pxPerReach
   // Stack grows upwards, as it does on the bike.
-  const py = (stack: number) =>
-    H - PAD.bottom - ((stack - y0) / (y1 - y0)) * (H - PAD.top - PAD.bottom)
+  const py = (stack: number) => bottom - INSET - (stack - fitWindow.stackMin) * pxPerStack
+  // The frame's edges in mm, inset included.
+  const x0 = fitWindow.reachMin - INSET / pxPerReach
+  const x1 = fitWindow.reachMin + reachSpan + INSET / pxPerReach
+  const y0 = fitWindow.stackMin - INSET / pxPerStack
+  const y1 = fitWindow.stackMin + stackSpan + INSET / pxPerStack
 
-  const pointLabelList = pointLabels(bikes, nameOf)
+  const shown = bikes.filter((b) => brand === null || b.brand === brand)
+  const others = bikes.filter((b) => brand !== null && b.brand !== brand)
+  const dots = mergeDots(shown.map((b) => ({ x: px(b.reach), y: py(b.stack), item: b })))
+  const open = dots.find((d) => d.items.some((b) => keyOf(b) === opened))
 
-  const isRacy = (b: BikeSize) => median !== null && ratioOf(b) < median
-  const labels = placeLabels(
-    bikes.map((b, i) => ({ x: px(b.reach), y: py(b.stack), text: pointLabelList[i] })),
-    W - 4
-  )
+  const toggle = (dot: Dot<BikeSize>) => setOpened(dot === open ? null : keyOf(dot.items[0]))
 
-
-  const win = {
-    x: px(fitWindow.reachMin),
-    y: py(fitWindow.stackMax),
-    width: Math.max(px(fitWindow.reachMax) - px(fitWindow.reachMin), 1),
-    height: Math.max(py(fitWindow.stackMin) - py(fitWindow.stackMax), 1),
-  }
+  // A constant ratio is the line stack = median × reach, cut off at the frame.
+  const lineX0 = median === null ? 0 : Math.max(x0, y0 / median)
+  const lineX1 = median === null ? 0 : Math.min(x1, y1 / median)
 
   return (
     <div class="plot-box" ref={box}>
-    <svg
-      class="plot"
-      viewBox={`0 0 ${W} ${H}`}
-      width={W}
-      height={H}
-      role="img"
-      aria-label={`Stack and reach of ${bikes.length} bikes that fit, against your search window`}
-    >
-      <defs>
-        {/* The middle of the window is the best fit; it fades out towards the
-            edges, which are only where the sample of fitting sizes ran out. For long
-            or short legs the bright spot leans towards the favoured corner. */}
-        <radialGradient id="plot-window-fade" cx="0.5" cy="0.5" r="0.71" fx={focus.fx} fy={focus.fy}>
-          <stop offset="0" class="plot-fade-stop" stop-opacity="0.34" />
-          <stop offset="0.45" class="plot-fade-stop" stop-opacity="0.16" />
-          <stop offset="1" class="plot-fade-stop" stop-opacity="0" />
-        </radialGradient>
-      </defs>
-
-      <line class="plot-axis" x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={H - PAD.bottom} />
-      <line
-        class="plot-axis"
-        x1={PAD.left}
-        y1={H - PAD.bottom}
-        x2={W - PAD.right}
-        y2={H - PAD.bottom}
-      />
-
-      <text class="plot-label" x={PAD.left - 6} y={py(y0 + 4)} text-anchor="end">
-        {Math.round(y0 + 10)}
-      </text>
-      <text class="plot-label" x={PAD.left - 6} y={py(y1 - 4)} text-anchor="end">
-        {Math.round(y1 - 10)}
-      </text>
-      <text class="plot-label" x={12} y={PAD.top + 56} transform={`rotate(-90 12 ${PAD.top + 56})`}>
-        stack mm
-      </text>
-      <text class="plot-label" x={px(x0 + 8)} y={H - PAD.bottom + 16} text-anchor="middle">
-        {Math.round(x0 + 8)}
-      </text>
-      <text class="plot-label" x={px(x1 - 8)} y={H - PAD.bottom + 16} text-anchor="middle">
-        {Math.round(x1 - 8)}
-      </text>
-      <text class="plot-label" x={(PAD.left + W - PAD.right) / 2} y={H - 8} text-anchor="middle">
-        reach mm
-      </text>
-
-      <rect fill="url(#plot-window-fade)" {...win} />
-      <text class="plot-dim-text" x={win.x} y={win.y - 7}>
-        your window
-      </text>
-
-      {bikes.map((bike) => (
-        <g key={`${bike.bikeId}-${bike.size}`}>
-          <title>
-            {nameOf(bike)}, size {bike.size}: stack {bike.stack} mm, reach{' '}
-            {bike.reach} mm
-          </title>
-          <circle
-            class="plot-point"
-            cx={px(bike.reach)}
-            cy={py(bike.stack)}
-            r="6"
-            fill={`var(--series-${isRacy(bike) ? 'racy' : 'upright'})`}
-          />
-        </g>
-      ))}
-
-      {/* Labels after every point, so no circle is painted over a name. */}
-      {bikes.map((bike, i) => {
-        const label = labels[i]
-        if (!label) return null
-        const cx = px(bike.reach)
-        const cy = py(bike.stack)
-        const dir = label.side === 'left' ? -1 : 1
-        return (
-          <g key={`label-${bike.bikeId}-${bike.size}`}>
-            {label.dy !== 3 && (
-              <line
-                class="plot-leader"
-                x1={cx + 6 * dir}
-                y1={cy}
-                x2={cx + 9 * dir}
-                y2={cy + label.dy - 3}
-              />
-            )}
-            <text
-              class="plot-point-label"
-              x={cx + 11 * dir}
-              y={cy + label.dy}
-              text-anchor={dir < 0 ? 'end' : 'start'}
-            >
-              {pointLabelList[i]}
+      <svg
+        class="plot"
+        viewBox={`0 0 ${W} ${H}`}
+        width={W}
+        height={H}
+        role="group"
+        aria-label={`Stack and reach of ${shown.length} bikes that fit your window`}
+      >
+        {ticks(x0, x1, Math.floor(W / 70)).map((v) => (
+          <g key={`reach-${v}`}>
+            <line class="plot-grid" x1={px(v)} y1={PAD.top} x2={px(v)} y2={bottom} />
+            <text class="plot-label" x={px(v)} y={bottom + 16} text-anchor="middle">
+              {v}
             </text>
           </g>
-        )
-      })}
-    </svg>
+        ))}
+        {ticks(y0, y1, Math.floor(H / 50)).map((v) => (
+          <g key={`stack-${v}`}>
+            <line class="plot-grid" x1={PAD.left} y1={py(v)} x2={right} y2={py(v)} />
+            <text class="plot-label" x={PAD.left - 6} y={py(v) + 4} text-anchor="end">
+              {v}
+            </text>
+          </g>
+        ))}
+        <rect
+          class="plot-frame"
+          x={PAD.left}
+          y={PAD.top}
+          width={right - PAD.left}
+          height={bottom - PAD.top}
+        />
+        <text class="plot-label" x={4} y={14}>
+          stack mm
+        </text>
+        <text class="plot-label" x={PAD.left} y={H - 6}>
+          reach mm
+        </text>
+        {/* Outside the frame: the corner bikes sit where these words would go. */}
+        {median !== null && (
+          <>
+            <text class="plot-side" x={76} y={14}>
+              ↖ more upright
+            </text>
+            <text class="plot-side" x={right} y={H - 6} text-anchor="end">
+              racier ↘
+            </text>
+          </>
+        )}
+
+        {median !== null && lineX0 < lineX1 && (
+          <line
+            class="plot-median"
+            x1={px(lineX0)}
+            y1={py(median * lineX0)}
+            x2={px(lineX1)}
+            y2={py(median * lineX1)}
+          />
+        )}
+
+        {others.map((b) => (
+          <circle key={keyOf(b)} class="plot-other" cx={px(b.reach)} cy={py(b.stack)} r="4" />
+        ))}
+
+        {/* Below every dot, so a tap on a dot never opens its neighbour. */}
+        {dots.map((dot) => (
+          <circle
+            key={`tap-${keyOf(dot.items[0])}`}
+            class="plot-tap"
+            cx={dot.x}
+            cy={dot.y}
+            r={TAP_R}
+            onClick={() => toggle(dot)}
+          />
+        ))}
+
+        {dots.map((dot) => {
+          const label = dot.items
+            .map((b) => `${nameOf(b)}, size ${b.size}: stack ${b.stack} mm, reach ${b.reach} mm`)
+            .join('\n')
+          return (
+            <g
+              key={keyOf(dot.items[0])}
+              class="plot-dot"
+              role="button"
+              tabindex={0}
+              aria-label={label}
+              aria-pressed={dot === open}
+              onClick={() => toggle(dot)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return
+                e.preventDefault()
+                toggle(dot)
+              }}
+            >
+              <title>{label}</title>
+              <circle class="plot-point" cx={dot.x} cy={dot.y} r={dot.r} />
+              {dot.items.length > 1 && (
+                <text class="plot-count" x={dot.x} y={dot.y + 4} text-anchor="middle">
+                  {dot.items.length}
+                </text>
+              )}
+            </g>
+          )
+        })}
+      </svg>
+
+      <div class="plot-card" aria-live="polite">
+        {open ? (
+          <ul>
+            {open.items.map((b) => (
+              <li key={keyOf(b)}>
+                <strong>{nameOf(b)}</strong> size {b.size}
+                <span>
+                  stack {b.stack} · reach {b.reach} mm
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          shown.length > 0 && 'Tap a dot to see its bikes. A number means several bikes in one spot.'
+        )}
+      </div>
     </div>
   )
 }

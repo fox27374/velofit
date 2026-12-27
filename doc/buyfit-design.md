@@ -240,7 +240,21 @@ labelled. Filtering would risk an empty list against a small database, and
 re-ranking alone would hide why a bike placed where it did. An empty group is
 reported as a gap in the data, not a verdict on the bikes.
 
-Budget, groupset and brand are deliberately absent: they are properties of a
+### Chart and brand filter
+
+Redrawn 2026-12-27. The plotted area **is** the stack/reach window. The earlier
+version shaded a glowing box inside a larger plot, which marked the middle as
+best; the window is only the range of the banded bikes, so its middle means
+nothing. Dots carry no names: overlapping dots merge into one with a count, and
+tapping a dot lists its bikes below the chart. The median split is one dashed
+line (a constant ratio is a straight line there), not two colours.
+
+The filter shows all brands or one. Other brands turn grey on the chart and
+leave the lists, armrest list included. **The median always comes from every
+match**, so choosing a brand never moves a bike to the other half. While one
+brand is chosen, a half without any of its bikes is not shown.
+
+Budget, groupset and brand are deliberately absent as preferences: they are properties of a
 *build*, not a frame. One Domane SLR exists at several prices with identical
 geometry, so a price field would need a whole build-level table under every
 frame.

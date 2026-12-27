@@ -16,8 +16,6 @@
   --dim: #1b45cc;
   /* Errors and values out of range. */
   --off: #b21e33;
-  --series-racy: #08805f;
-  --series-upright: #96620a;
   --ok: #08805f;
   --grad: linear-gradient(135deg, #10d3a0 0%, #1e8bf0 52%, #1b45cc 100%);
   /* The same gradient, dark enough for white text and drawings on it. */
@@ -41,8 +39,6 @@
     --rule-strong: #3b4f63;
     --dim: #4ba3f5;
     --off: #f0697d;
-    --series-racy: #10d3a0;
-    --series-upright: #d09a3a;
     --ok: #10d3a0;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 18px 40px -16px rgb(0 0 0 / 0.6);
   }
@@ -557,11 +553,14 @@ button:hover > .home-arrow,
 
 .buyfit-brand-filter {
   display: flex;
-  flex-wrap: wrap;
   gap: 0.5rem;
+  overflow-x: auto;
+  /* Room for the focus ring, which the scroll box would cut off. */
+  padding: 4px;
 }
 
 .buyfit-brand-chip {
+  flex: none;
   min-height: 2.75rem;
   padding: 0.4rem 0.9rem;
   border: 1px solid var(--rule-strong);
@@ -723,7 +722,7 @@ button:hover > .home-arrow,
 
 .plot-box {
   width: 100%;
-  margin: 0.75rem 0;
+  margin: 0 0 0.75rem;
 }
 
 .plot {
@@ -732,7 +731,13 @@ button:hover > .home-arrow,
   height: auto;
 }
 
-.plot-axis {
+.plot-grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.plot-frame {
+  fill: none;
   stroke: var(--rule-strong);
   stroke-width: 1;
 }
@@ -742,63 +747,72 @@ button:hover > .home-arrow,
   font-size: 11px;
 }
 
-.plot-fade-stop {
-  stop-color: var(--dim);
+.plot-median {
+  stroke: var(--ink-muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
 }
 
-.plot-dim-text {
-  fill: var(--dim);
-  font-size: 11px;
+.plot-side {
+  fill: var(--ink-muted);
+  font-size: 12px;
 }
 
-.plot-leader {
-  stroke: var(--rule-strong);
-  stroke-width: 1;
+.plot-other {
+  fill: var(--rule-strong);
+}
+
+.plot-dot {
+  cursor: pointer;
+  outline: none;
+}
+
+.plot-tap {
+  fill: transparent;
+  cursor: pointer;
 }
 
 .plot-point {
+  fill: var(--dim);
   stroke: var(--paper);
   stroke-width: 2;
 }
 
-.plot-point-label {
-  fill: var(--ink);
-  font-size: 11px;
-  /* Halo, so a label crossing the window's dimension line stays readable. */
-  paint-order: stroke;
-  stroke: var(--paper);
-  stroke-width: 3px;
-  stroke-linejoin: round;
+.plot-dot:focus-visible .plot-point,
+.plot-dot[aria-pressed="true"] .plot-point {
+  stroke: var(--ink);
 }
 
-.plot-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
+.plot-count {
+  fill: var(--paper);
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.plot-card {
+  min-height: 3rem;
+  margin-top: 0.5rem;
   color: var(--ink-muted);
-  font-size: 0.8rem;
+  font-size: 0.85rem;
 }
 
-.plot-legend b {
-  font-weight: 400;
+.plot-card ul {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  list-style: none;
 }
 
-.plot-legend b::before {
-  content: '';
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-right: 0.35rem;
-  border-radius: 50%;
-  background: currentColor;
+.plot-card li {
+  padding: 0.25rem 0;
 }
 
-.is-racy {
-  color: var(--series-racy);
-}
-
-.is-upright {
-  color: var(--series-upright);
+.plot-card span {
+  display: block;
+  color: var(--ink-muted);
 }
 
 /* ---- shortlist ----------------------------------------------------- */
