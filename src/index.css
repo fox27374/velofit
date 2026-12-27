@@ -1187,6 +1187,11 @@ button:hover > .home-arrow,
   background: var(--surface);
 }
 
+.fit-error {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .fit-callout h2:focus,
 .fit-analysing h2:focus {
   outline: none;

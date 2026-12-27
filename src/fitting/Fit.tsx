@@ -3,13 +3,13 @@ import type { Discipline } from '../buyfit/sizing'
 import { type Failure, FitError, type Measurement, measure, type Position } from './measure'
 import { drawSkeleton } from './skeleton'
 import { ANGLES, nextStep, TARGETS, verdict } from './targets'
-import { openVideo, type RunStats } from './video'
+import { failureDetail, openVideo, type RunStats } from './video'
 
 type Result = { measurement: Measurement; stills: Record<Position, string>; stats: RunStats }
 type State =
   | { step: 'start' }
   | { step: 'analysing'; file: File }
-  | { step: 'failed'; reason: Failure }
+  | { step: 'failed'; reason: Failure; detail?: string }
   | { step: 'done'; result: Result }
 
 const POSITIONS: { position: Position; label: string }[] = [
@@ -24,8 +24,8 @@ const FAILURES: Record<Failure, { title: string; fix: string }> = {
     fix: 'The browser cannot play it, or the page was in the background for too long. Film again with the normal camera app, and keep this page open while it works.',
   },
   model: {
-    title: 'The body detection did not start',
-    fix: 'It is downloaded once, about 20 MB. Check your connection and choose the same video again.',
+    title: 'The body detection failed',
+    fix: 'Reload this page, check your connection and choose the same video again. If it fails again, the details below say why.',
   },
   short: {
     title: 'The video is too short',
@@ -74,7 +74,7 @@ export function Fit({ onHome, onGuide }: { onHome: () => void; onGuide: () => vo
           key={state.file}
           file={state.file}
           onDone={(result) => setState({ step: 'done', result })}
-          onFailed={(reason) => setState({ step: 'failed', reason })}
+          onFailed={(reason, detail) => setState({ step: 'failed', reason, detail })}
           onCancel={() => setState({ step: 'start' })}
         />
       ) : (
@@ -85,6 +85,12 @@ export function Fit({ onHome, onGuide }: { onHome: () => void; onGuide: () => vo
                 {FAILURES[state.reason].title}
               </h2>
               <p>{FAILURES[state.reason].fix}</p>
+              {state.detail && (
+                <details className="buyfit-details">
+                  <summary>Details</summary>
+                  <p className="buyfit-help fit-error">{state.detail}</p>
+                </details>
+              )}
             </section>
           )}
           {state.step === 'start' && (
@@ -171,7 +177,7 @@ function Analysing({
 }: {
   file: File
   onDone: (result: Result) => void
-  onFailed: (reason: Failure) => void
+  onFailed: (reason: Failure, detail?: string) => void
   onCancel: () => void
 }) {
   const video = useRef<HTMLVideoElement>(null)
@@ -185,7 +191,11 @@ function Analysing({
     analyse(video.current!, url, stop.signal, setShare)
       .then(
         (result) => stop.signal.aborted || onDone(result),
-        (error) => stop.signal.aborted || onFailed(reasonOf(error)),
+        (error) => {
+          if (stop.signal.aborted) return
+          const reason = reasonOf(error)
+          onFailed(reason, reason === 'model' ? failureDetail(error) : undefined)
+        },
       )
       .finally(() => {
         URL.revokeObjectURL(url)

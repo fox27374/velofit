@@ -12,6 +12,7 @@ const SHANK = 250
 const HIP = { x: -120, y: -420 }
 const ANKLE_FROM_PEDAL = { x: -30, y: -40 }
 const TORSO = { length: 300, angle: 45 }
+const SHOULDER_WIDTH = 240
 const ELBOW = 160
 
 const rad = (d: number) => (d * Math.PI) / 180
@@ -26,6 +27,8 @@ type Options = {
   jitter?: number
   /** Squeezes everything sideways, as seen by a camera that is not square to the bike. */
   squeeze?: number
+  /** How far the ankle moves forward at the back of the stroke, where the toes point down. */
+  toesDown?: number
   hide?: number[]
   lost?: (t: number) => boolean
   drift?: number
@@ -33,9 +36,9 @@ type Options = {
 }
 
 /** Where the leg is when the crank points `turn` radians past forward. */
-function leg(turn: number) {
+function leg(turn: number, toesDown = 0) {
   const ankle = {
-    x: CRANK * Math.cos(turn) + ANKLE_FROM_PEDAL.x,
+    x: CRANK * Math.cos(turn) + ANKLE_FROM_PEDAL.x + (toesDown * (1 - Math.cos(turn))) / 2,
     y: CRANK * Math.sin(turn) + ANKLE_FROM_PEDAL.y,
   }
   const reach = Math.hypot(ankle.x - HIP.x, ankle.y - HIP.y)
@@ -58,6 +61,7 @@ function rider({
   to = Infinity,
   jitter = 0,
   squeeze = 1,
+  toesDown = 0,
   hide = [],
   lost = () => false,
   drift = 0,
@@ -77,8 +81,8 @@ function rider({
     const t = Math.floor(asked * fps) / fps
     if (lost(t)) return { t, points: null }
     const turn = turnAt(t)
-    const near = leg(turn)
-    const far = leg(turn + Math.PI)
+    const near = leg(turn, toesDown)
+    const far = leg(turn + Math.PI, toesDown)
     const shoulder = {
       x: HIP.x + TORSO.length * Math.cos(rad(TORSO.angle)),
       y: HIP.y - TORSO.length * Math.sin(rad(TORSO.angle)),
@@ -102,7 +106,9 @@ function rider({
       [side, near, 1],
       [1 - side, far, 0.7],
     ] as const) {
-      put(11 + offset, shoulder)
+      // Turning the camera pulls the far shoulder out from behind the near one.
+      const gap = offset === side ? 0 : (SHOULDER_WIDTH * Math.sqrt(1 - squeeze ** 2)) / squeeze
+      put(11 + offset, { x: shoulder.x + gap, y: shoulder.y })
       put(13 + offset, elbow, visibility)
       put(15 + offset, wrist, visibility)
       put(23 + offset, HIP)
@@ -187,6 +193,11 @@ describe('measure', () => {
     expect(reads).toBeLessThan(250)
     expect(progress).toEqual([...progress].sort((a, b) => a - b))
     expect(progress.at(-1)).toBe(1)
+  })
+
+  it('does not blame the camera when toes pointing down narrow the path of the ankle', async () => {
+    const m = await measure(rider({ facing: 'right', toesDown: 110 }), 20)
+    expect(Math.abs(m.angles.knee! - leg(Math.PI / 2, 110).flexion)).toBeLessThan(2)
   })
 
   it('leaves out the elbow when the wrist is hidden', async () => {
