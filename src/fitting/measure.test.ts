@@ -29,6 +29,8 @@ type Options = {
   squeeze?: number
   /** How far the ankle moves forward at the back of the stroke, where the toes point down. */
   toesDown?: number
+  /** How far a low camera moves the far shoulder down in the picture. */
+  farShoulderDown?: number
   hide?: number[]
   lost?: (t: number) => boolean
   drift?: number
@@ -62,6 +64,7 @@ function rider({
   jitter = 0,
   squeeze = 1,
   toesDown = 0,
+  farShoulderDown = 0,
   hide = [],
   lost = () => false,
   drift = 0,
@@ -108,7 +111,7 @@ function rider({
     ] as const) {
       // Turning the camera pulls the far shoulder out from behind the near one.
       const gap = offset === side ? 0 : (SHOULDER_WIDTH * Math.sqrt(1 - squeeze ** 2)) / squeeze
-      put(11 + offset, { x: shoulder.x + gap, y: shoulder.y })
+      put(11 + offset, { x: shoulder.x + gap, y: shoulder.y + (offset === side ? 0 : farShoulderDown) })
       put(13 + offset, elbow, visibility)
       put(15 + offset, wrist, visibility)
       put(23 + offset, HIP)
@@ -198,6 +201,11 @@ describe('measure', () => {
   it('does not blame the camera when toes pointing down narrow the path of the ankle', async () => {
     const m = await measure(rider({ facing: 'right', toesDown: 110 }), 20)
     expect(Math.abs(m.angles.knee! - leg(Math.PI / 2, 110).flexion)).toBeLessThan(2)
+  })
+
+  it.each(['left', 'right'] as const)('notices a camera below the hip, rider facing %s', async (facing) => {
+    expect((await measure(rider({ facing, farShoulderDown: 96 }), 20)).cameraLow).toBe(true)
+    expect((await measure(rider({ facing, farShoulderDown: 24 }), 20)).cameraLow).toBe(false)
   })
 
   it('leaves out the elbow when the wrist is hidden', async () => {

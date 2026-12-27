@@ -262,6 +262,16 @@ function Results({ result, discipline }: { result: Result; discipline: Disciplin
         )}
       </section>
 
+      {measurement.cameraLow && (
+        <section className="fit-callout">
+          <h2>The camera was too low</h2>
+          <p>
+            The angles can be off by a few degrees. Put the camera level with your hip and film again before you change
+            anything.
+          </p>
+        </section>
+      )}
+
       <section className="fit-stills">
         {POSITIONS.map(({ position, label }) => (
           <figure key={position}>

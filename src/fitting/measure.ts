@@ -18,6 +18,8 @@ export type Measurement = {
   cadence: number
   /** Degrees, median across strokes; null when the joints were hidden too often. */
   angles: Record<AngleKey, number | null>
+  /** The camera was well below the hip, which shifts the angles by a few degrees. */
+  cameraLow: boolean
   /** The most typical frame of each position, for the pictures. */
   stills: Record<Position, Frame>
 }
@@ -223,16 +225,25 @@ function diagnose(frames: Frame[], track: Rider[], loops: Loop[]): Failure {
   return 'unsteady'
 }
 
-/** How far apart the shoulders are in the picture, in torso lengths. Seen from the side they line up. */
-function shoulderGap(frames: Frame[]): number {
-  return median(
-    frames.flatMap(({ points }) => {
-      if (!points || !seen(points[11], points[12], points[23], points[24])) return []
-      const [a, b, c, d] = [points[11], points[12], points[23], points[24]]
-      return [Math.abs(a.x - b.x) / Math.hypot((a.x + b.x - c.x - d.x) / 2, (a.y + b.y - c.y - d.y) / 2)]
-    }),
-  )
+/**
+ * Where the left shoulder is from the right one in the picture, in torso
+ * lengths. Seen exactly from the side and level they line up.
+ */
+function shoulderGap(frames: Frame[]): { x: number; y: number } {
+  const gaps = frames.flatMap(({ points }) => {
+    if (!points || !seen(points[11], points[12], points[23], points[24])) return []
+    const [a, b, c, d] = [points[11], points[12], points[23], points[24]]
+    const torso = Math.hypot((a.x + b.x - c.x - d.x) / 2, (a.y + b.y - c.y - d.y) / 2)
+    return [{ x: (a.x - b.x) / torso, y: (a.y - b.y) / torso }]
+  })
+  return { x: median(gaps.map((g) => g.x)), y: median(gaps.map((g) => g.y)) }
 }
+
+/**
+ * From below, the far shoulder is lower in the picture: 0.32 with the phone on
+ * the floor, 0.08 at hip height, for the same rider on the same bike.
+ */
+const filmedFromBelow = (frames: Frame[], side: Side) => shoulderGap(frames).y * (side === 'right' ? 1 : -1) > 0.2
 
 /**
  * Seen from the front the ankle's loop is a line. Pedaling with the toes down
@@ -240,7 +251,7 @@ function shoulderGap(frames: Frame[]): number {
  * they were 0.07 apart on that ride and 0.26 on a clip filmed at an angle.
  */
 const notSideOn = (loops: Loop[], frames: Frame[]) =>
-  median(loops.map((l) => l.rx / l.ry)) < 0.6 && shoulderGap(frames) > 0.2
+  median(loops.map((l) => l.rx / l.ry)) < 0.6 && Math.abs(shoulderGap(frames).x) > 0.2
 
 export async function measure(
   sampleAt: (t: number) => Promise<Frame>,
@@ -327,6 +338,7 @@ export async function measure(
       hipTop: across(['top'], 'hip'),
       hipBottom: across(['bottom'], 'hip'),
     },
+    cameraLow: filmedFromBelow(frames, side),
     stills: { bottom: typicalFrame('bottom'), front: typicalFrame('front'), top: typicalFrame('top') },
   }
 }
