@@ -22,6 +22,9 @@ Learned while building:
   bike" although it was. Toes down at the back of the stroke and a few
   centimetres of landmark error made the ankle's loop half as wide as high. The
   shoulders now have to be apart as well before the camera is blamed.
+- With the phone on the floor the angles came out 2-4° higher than at hip height
+  (two rides, so partly the rider). The result now warns when the far shoulder
+  is well below the near one. A camera that is too high is not noticed.
 - With many tabs open the same phone failed in the body detection; closing tabs
   cured it. The failure screen now shows the browser's own error.
 - MediaPipe's GPU backend can fail without an error and find nobody.
